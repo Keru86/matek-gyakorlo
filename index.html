@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Szöveges feladat gyakorló – 4. osztály</title>
+  <style>
+    :root { --bg:#0b1220; --card:#121b2e; --muted:#8ea0c6; --text:#e8eefc; --ok:#2ecc71; --bad:#ff5c5c; --accent:#6ea8ff; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: linear-gradient(180deg, #070b14, var(--bg)); color:var(--text); }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 20px; }
+    .card { background: rgba(18,27,46,0.92); border: 1px solid rgba(255,255,255,0.07); border-radius: 16px; padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+    h1 { margin: 6px 0 6px; font-size: 20px; }
+    .sub { color: var(--muted); margin: 0 0 14px; line-height: 1.35; }
+    .row { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 14px; }
+    @media (max-width: 860px) { .row { grid-template-columns: 1fr; } }
+    .box { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 14px; }
+    .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; letter-spacing: .2px; }
+    #task { font-size: 18px; line-height: 1.45; }
+    textarea { width: 100%; min-height: 160px; resize: vertical; background: rgba(0,0,0,0.25); color: var(--text); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px; font-size: 14px; }
+    input[type="text"] { width: 100%; background: rgba(0,0,0,0.25); color: var(--text); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px; font-size: 16px; }
+    .btns { display:flex; gap:10px; flex-wrap: wrap; margin-top: 10px; }
+    button { cursor:pointer; border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 650; }
+    .primary { background: var(--accent); color: #071023; }
+    .ghost { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.12); }
+    .hint { color: var(--muted); font-size: 13px; margin-top: 10px; line-height: 1.35; }
+    .result { margin-top: 10px; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.10); }
+    .ok { background: rgba(46, 204, 113, 0.14); border-color: rgba(46, 204, 113, 0.35); }
+    .bad { background: rgba(255, 92, 92, 0.12); border-color: rgba(255, 92, 92, 0.35); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .footer { color: var(--muted); font-size: 12px; margin-top: 12px; }
+    .pill { display:inline-block; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.10); margin-left: 6px; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Szöveges feladat gyakorló (4. osztály) <span class="pill">Fradi • FIFA • Xbox • Fortnite • Roblox</span></h1>
+      <p class="sub">
+        Egy feladat egyszerre. Írj nyugodtan a kidolgozás mezőbe. Az <b>Ellenőrzés</b> gomb csak a végeredményt vizsgálja.
+      </p>
+
+      <div class="row">
+        <div class="box">
+          <div class="label">Feladat</div>
+          <div id="task"></div>
+
+          <div class="hint" id="hint"></div>
+
+          <div class="btns">
+            <button class="primary" id="checkBtn">Ellenőrzés</button>
+            <button class="ghost" id="newBtn">Új feladatot kérek!</button>
+            <button class="ghost" id="showBtn" title="Csak ha nagyon elakadt...">Megoldás megmutatása</button>
+          </div>
+
+          <div id="result" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="box">
+          <div class="label">Kidolgozás (itt számolhatsz)</div>
+          <textarea id="work" placeholder="Írd ide a lépéseidet, pl.:
+1) összes kg = ...
+2) eladott = ...
+3) megmaradt = ..."></textarea>
+
+          <div style="height:10px;"></div>
+          <div class="label">Válasz (csak szám)</div>
+          <input id="answer" type="text" inputmode="numeric" placeholder="pl. 2300" />
+          <div class="footer">Tipp: ha mértékegység kell, az a feladat végén szerepel (kg, db, pont, érme...).</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // --- Segédfüggvények ---
+  const rint = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const fmtTh = (n) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+  function parseUserNumber(s) {
+    // Engedjük a szóközt, pontot, vesszőt elválasztónak, csak számot olvasunk ki.
+    if (!s) return null;
+    const cleaned = s.toString().trim().replace(/[^\d-]/g, "");
+    if (cleaned === "" || cleaned === "-" ) return null;
+    const val = Number(cleaned);
+    return Number.isFinite(val) ? val : null;
+  }
+
+  // --- Feladattípusok (mind hasonló: összes - eladott/elkötött = maradék) ---
+  function taskPotatoLike() {
+    // Hasonló a fotós feladathoz: t + kg, zsákok, maradék kg
+    const t = rint(3, 14);                 // tonna
+    const kgExtra = rint(0, 9) * 100 + rint(0, 9) * 10; // 0..990, tízesekre
+    const totalKg = t * 1000 + kgExtra;
+
+    const bagKg = pick([10, 20, 25, 30, 40, 50]); // zsák tömege
+    const maxBagsSold = Math.floor((totalKg - bagKg) / bagKg);
+    const soldBags = rint(Math.max(10, Math.floor(maxBagsSold * 0.25)), Math.max(10, Math.floor(maxBagsSold * 0.7)));
+
+    const soldKg = soldBags * bagKg;
+    const remainingKg = totalKg - soldKg;
+
+    const theme = pick([
+      { who:"Egy Fradi-szurkoló gazda", item:"krumplit", verb:"eladott", extra:"a meccsnapra" },
+      { who:"Egy kertész, aki FIFA-szetteket is gyűjt", item:"almát", verb:"eladott", extra:"a piacon" },
+      { who:"Egy Fortnite-rajongó nagybácsi", item:"tüzelőt", verb:"eladott", extra:"a szomszédoknak" },
+    ]);
+
+    const text =
+      `${theme.who} összesen <b>${t} t ${kgExtra} kg</b> ${theme.item} termelt.
+      Ebből <b>${soldBags}</b> zsákkal ${theme.verb} ${theme.extra}. Egy zsákba <b>${bagKg} kg</b> fér.
+      <br><br><b>Hány kg</b> maradt meg?`;
+
+    const hint = `Lépések: 1 t = 1000 kg. Számold ki az összes kg-ot, majd az eladott kg-ot: zsákok száma × kg/zsák, végül vond ki.`;
+
+    return {
+      text, hint,
+      answer: remainingKg,
+      unit: "kg",
+      solutionSteps:
+`Összesen: ${t}×1000 + ${kgExtra} = ${totalKg} kg
+Eladott: ${soldBags}×${bagKg} = ${soldKg} kg
+Megmaradt: ${totalKg} − ${soldKg} = ${remainingKg} kg`
+    };
+  }
+
+  function taskFifaCoins() {
+    // FIFA coin: csomagok ára, vett/elköltött, maradék
+    const total = rint(15000, 90000);
+    const pack = pick([750, 1000, 1500, 1800, 2500]);
+    const canBuy = Math.floor((total - pack) / pack);
+    const bought = rint(Math.max(3, Math.floor(canBuy*0.3)), Math.max(3, Math.floor(canBuy*0.7)));
+    const spent = bought * pack;
+    const left = total - spent;
+
+    const text =
+      `FIFA-ban van <b>${fmtTh(total)}</b> coinod.
+      Veszel <b>${bought}</b> csomagot, egy csomag ára <b>${fmtTh(pack)}</b> coin.
+      <br><br><b>Hány coin</b> marad utána?`;
+
+    const hint = `Számold ki: elköltött = csomagok száma × csomag ára. Maradék = összes − elköltött.`;
+
+    return {
+      text, hint,
+      answer: left,
+      unit: "coin",
+      solutionSteps:
+`Elköltött: ${bought}×${pack} = ${spent} coin
+Megmaradt: ${total} − ${spent} = ${left} coin`
+    };
+  }
+
+  function taskFortniteVBucks() {
+    // V-Bucks: kap + költ, maradék
+    const start = rint(800, 5000);
+    const earned = rint(200, 1800);
+    const total = start + earned;
+    const skin = pick([800, 1200, 1500, 1800, 2000]);
+    const emote = pick([200, 300, 400, 500, 800]);
+    const spent = skin + emote;
+    // biztosítsuk, hogy legyen elég
+    if (spent > total) return taskFortniteVBucks(); // újragenerálás
+    const left = total - spent;
+
+    const text =
+      `Fortnite-ban van <b>${fmtTh(start)}</b> V-Bucksod, és még kapsz <b>${fmtTh(earned)}</b> V-Bucksot.
+      Utána veszel egy skint <b>${fmtTh(skin)}</b> V-Bucksért és egy emote-ot <b>${fmtTh(emote)}</b> V-Bucksért.
+      <br><br><b>Hány V-Bucks</b> marad?`;
+
+    const hint = `Először add össze, mennyi V-Bucksod lesz összesen. Utána add össze, mennyit költesz. Végül vond ki.`;
+
+    return {
+      text, hint,
+      answer: left,
+      unit: "V-Bucks",
+      solutionSteps:
+`Összesen: ${start} + ${earned} = ${total}
+Költés: ${skin} + ${emote} = ${spent}
+Megmaradt: ${total} − ${spent} = ${left}`
+    };
+  }
+
+  function taskRobloxRobux() {
+    // Robux: összes - ajándék - gamepass
+    const total = rint(400, 6000);
+    const gift = rint(50, 500);
+    const pass = pick([100, 150, 200, 250, 400, 500, 800]);
+    const spent = gift + pass;
+    if (spent > total) return taskRobloxRobux();
+    const left = total - spent;
+
+    const text =
+      `Robloxban van <b>${fmtTh(total)}</b> Robuxod.
+      Ajándékozol a haverodnak <b>${fmtTh(gift)}</b> Robuxot, és veszel egy game pass-t <b>${fmtTh(pass)}</b> Robuxért.
+      <br><br><b>Hány Robux</b> marad?`;
+
+    const hint = `Költés = ajándék + game pass. Maradék = összes − költés.`;
+
+    return {
+      text, hint,
+      answer: left,
+      unit: "Robux",
+      solutionSteps:
+`Költés: ${gift} + ${pass} = ${spent}
+Megmaradt: ${total} − ${spent} = ${left}`
+    };
+  }
+
+  function taskFradiTickets() {
+    // Jegyek: dobozok/borítékok (szorzás), eladott, maradék db
+    const perPack = pick([5, 10, 12, 15]);
+    const packs = rint(8, 40);
+    const total = perPack * packs;
+    const sold = rint(Math.floor(total*0.2), Math.floor(total*0.7));
+    const left = total - sold;
+
+    const text =
+      `Fradi-meccsre kaptatok <b>${packs}</b> borítékot, és egy borítékban <b>${perPack}</b> belépő van.
+      Ebből <b>${sold}</b> belépőt odaadtatok rokonoknak.
+      <br><br><b>Hány belépő (db)</b> maradt?`;
+
+    const hint = `Összes belépő = borítékok száma × belépő/boríték. Maradék = összes − odaadott.`;
+
+    return {
+      text, hint,
+      answer: left,
+      unit: "db",
+      solutionSteps:
+`Összes: ${packs}×${perPack} = ${total} db
+Odaadott: ${sold} db
+Megmaradt: ${total} − ${sold} = ${left} db`
+    };
+  }
+
+  const generators = [taskPotatoLike, taskFifaCoins, taskFortniteVBucks, taskRobloxRobux, taskFradiTickets];
+
+  let current = null;
+
+  function newTask() {
+    current = pick(generators)();
+    document.getElementById("task").innerHTML = current.text;
+    document.getElementById("hint").innerHTML = `<b>Tipp:</b> ${current.hint}`;
+    document.getElementById("answer").value = "";
+    document.getElementById("work").value = "";
+    const res = document.getElementById("result");
+    res.style.display = "none";
+    res.className = "result";
+    res.textContent = "";
+    document.getElementById("answer").focus();
+  }
+
+  function check() {
+    const v = parseUserNumber(document.getElementById("answer").value);
+    const res = document.getElementById("result");
+    res.style.display = "block";
+
+    if (v === null) {
+      res.className = "result bad";
+      res.innerHTML = `Kérlek, írj be egy <b>számot</b> a válasz mezőbe. (Mértékegységet nem kell.)`;
+      return;
+    }
+
+    if (v === current.answer) {
+      res.className = "result ok";
+      res.innerHTML =
+        `Helyes. <b>${fmtTh(current.answer)} ${current.unit}</b>.`;
+    } else {
+      res.className = "result bad";
+      // Kicsit segítünk: megmutatjuk, mennyivel tér el.
+      const diff = Math.abs(current.answer - v);
+      res.innerHTML =
+        `Még nem stimmel. A te válaszod: <b>${fmtTh(v)}</b>, a helyes megoldás ettől <b>${fmtTh(diff)}</b>-vel tér el.
+        <br><span class="mono" style="color: rgba(255,255,255,0.75);">Tipp: nézd meg a szorzást és a kivonást külön.</span>`;
+    }
+  }
+
+  function showSolution() {
+    const res = document.getElementById("result");
+    res.style.display = "block";
+    res.className = "result ok";
+    res.innerHTML =
+      `<b>Megoldás:</b><br><pre class="mono" style="white-space:pre-wrap; margin:8px 0 0;">${current.solutionSteps}</pre>`;
+  }
+
+  document.getElementById("newBtn").addEventListener("click", newTask);
+  document.getElementById("checkBtn").addEventListener("click", check);
+  document.getElementById("showBtn").addEventListener("click", showSolution);
+
+  // Enter = ellenőrzés
+  document.getElementById("answer").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") check();
+  });
+
+  newTask();
+</script>
+</body>
+</html>
